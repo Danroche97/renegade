@@ -1,7 +1,7 @@
 // The Dungeon Master: prompt, reply parsing, and applying world changes. The app rolls every die; the DM only asks.
 import {SKILLS,FACTIONS,FOES,CATALOG,ERAS,findSys,findItem} from './data.js';
 import {THEMES,themeOf} from './maps.js';
-import * as R from './rules.js';
+import * as R from './rules.js';import {CRAFT,digest as spaceDigest} from './space.js';
 
 export const RULES=`You are the Dungeon Master of a solo tabletop campaign set in the Star Wars galaxy under the Galactic Empire, using a Star Wars 5e style ruleset. One adult plays one character. The app around you owns the rules: it rolls all dice, tracks hit points, credits, inventory, ammunition and combat. You own the story, the world and every other person in it.
 
@@ -39,6 +39,7 @@ Then a line containing only ===STATE=== and then one JSON object. Include only t
 "remember": [short facts worth keeping for many sessions: promises, lies told, bodies hidden]
 "map": {"theme": one of ${Object.keys(THEMES).join('|')}, "name": place, "tokens": [{"n": name, "foe": stat block or "", "side": "enemy|ally|neutral", "ft": distance from the player in feet}]} whenever the player enters a place where position matters. The app draws it with a 5 ft grid.
 "combat": {"foes": [{"stat": stat block, "n": optional name, "count": 1, "ft": distance}], "allies": [same shape], "surprise": "player|enemy|"} (send "map" too unless the current map still fits)
+"dogfight": {"field": "open|asteroids|debris|orbit", "name": place, "foes": [{"stat": craft, "n": optional name, "count": 1, "dist": squares away, 5-14}], "allies": [], "surprise": "enemy|"} when ship-to-ship fighting starts and the player has a working ship. The app runs it on a space map with the player flying. One freighter can handle two or three TIE fighters. A Star Destroyer can only be escaped. Never send it together with "combat". Craft: ${CRAFT.map(c=>c.n).join(', ')}.
 "fx": during combat only: [{"n": target name or "me", "dmg": "2d6", "type": "fire", "cond": "stunned|prone|afraid|surrendered|dead", "heal": "1d8"}]
 "shop": {"name": who, "mult": price multiplier, "stock": [6 to 12 catalog names]} when someone is selling
 "ship": {"name","model","hull": change,"new": true if gained,"lost": true} when their ship changes
@@ -62,6 +63,7 @@ Ship: ${S.ship?`${S.ship.name}, ${S.ship.model}, hull ${S.ship.hull}/${S.ship.ma
   if(S.chronicle)s+='\nStory so far: '+S.chronicle;
   if(S.scene)s+=`\nMap shown: ${S.scene.name}. `+S.scene.tk.filter(t=>t.id!=='me'&&!t.out).map(t=>`${t.n} ${t.ft??'?'} ft away`).join(', ');
   if(S.combat)s+='\nIN COMBAT, round '+S.combat.round+': '+S.scene.tk.filter(t=>t.id!=='me'&&t.max).map(t=>`${t.n} [${t.side}] ${t.out?t.out:t.hp+'/'+t.max+' hp'}, ${t.ft} ft`).join('; ');
+  if(S.space)s+=spaceDigest();
   return s}
 
 export function buildInput(S,log,say){const t=[{role:'user',content:RULES}];

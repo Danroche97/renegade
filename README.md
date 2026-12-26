@@ -8,6 +8,7 @@ It runs as a Claude artifact: the page asks Claude on the viewer's own account, 
 - `js/rules.js` dice, derived stats, weight, rests, character building
 - `js/dm.js` the DM's instructions, what it is told each turn, and how its replies change the world
 - `js/combat.js`, `js/fight.js` enemy turns and the player's action list
+- `js/space.js` ship-to-ship combat
 - `js/maps.js`, `js/mapview.js`, `js/galaxy.js` tactical maps, tokens, galaxy map
 - `js/dice.js` 3D dice drawn on a 2D canvas
 - `js/store.js`, `js/audio.js` saves, voices, effects
