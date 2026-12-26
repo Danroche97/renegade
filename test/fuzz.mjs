@@ -1,0 +1,26 @@
+// Random fights for every class, clicking random legal actions. Run: node test/fuzz.mjs [first|second]
+import http from 'http';import fs from 'fs';import path from 'path';import {createRequire} from 'module';const {chromium}=createRequire(import.meta.url)('playwright');
+const root=path.resolve(import.meta.dirname,'..'),ty={'.js':'text/javascript','.css':'text/css','.html':'text/html'};
+const srv=http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index.html':q.url);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':ty[path.extname(f)]||'text/plain'});r.end(d)})}).listen(0);
+const b=await chromium.launch(),c=await b.newContext({viewport:{width:1300,height:850},reducedMotion:'reduce'}),p=await c.newPage();let bad=0;p.on('pageerror',e=>{bad++;console.log('ERR',e.stack.slice(0,400))});p.on('console',m=>{if(m.type()==='error'&&!/ERR_|load/.test(m.text())){bad++;console.log('CON',m.text().slice(0,400))}});
+await p.route(/googleapis|gstatic/,r=>r.abort());await p.addInitScript(()=>{const st=setTimeout,pn=performance.now.bind(performance);window.setTimeout=(f,m,...a)=>st(f,(m||0)/40,...a);performance.now=()=>pn()*40;const sample=async()=>({text:'Quiet.\n===STATE===\n{"choices":["go on"]}'});window.claude={use:async k=>({sample}[k]||null)}});
+await p.goto(`http://localhost:${srv.address().port}/`);await p.waitForSelector('.slots');
+const res=await p.evaluate(async half=>{const R=await import('/js/rules.js'),D=await import('/js/data.js'),K=await import('/js/combat.js'),M=await import('/js/maps.js');const out=[],zz=ms=>new Promise(r=>setTimeout(r,ms*40)),end=Date.now()+36000;const list=D.CLASSES.filter((_,i)=>half==='first'?i<5:i>=5);
+ for(let n=0;Date.now()<end;n++){const cl=list[n%list.length],lvl=[1,5,9][Math.floor(n/list.length)%3],sp=D.SPECIES[n%D.SPECIES.length];const ab={};cl.pri.forEach((a,i)=>ab[a]=[15,14,13,12,10,8][i]);
+  const o={name:'T'+n,title:'fuzz',species:sp.n,cls:cl.n,bg:D.BACKGROUNDS[n%12].n,ab,skills:['Stealth'],era:'10 BBY',oblig:'Debt',ship:D.SHIPS[n%4],kit:n%2,start:'Kessel',lethal:n%3?'Brutal':'Fated'};const S=R.newState(o);S.id='f'+n;S.pc.lvl=lvl;S.pc.max=S.pc.hp=R.hpAt(S.pc,lvl);S.pc.pp=R.maxPts(S.pc);S.pc.uses=R.usesMax(S.pc);S.pc.powers=R.powList(S.pc).map(x=>x.n);
+  for(const g of ['Plasma grenade','Stun grenade','Stimpak','Poison vial','Repeating blaster','Jetpack'])S.inv.push(R.mkItem(g));
+  const foes=[...D.FOES].filter(f=>f.xp<=[60,250,1200][Math.floor(n/list.length)%3]);const pick=()=>foes[Math.floor(Math.random()*foes.length)].n;
+  // boot through the app itself by importing a save
+  localStorage.setItem('renegade:c:'+S.id,JSON.stringify({...S,updated:Date.now()+n,n:0,brew:{foes:[{stat:pick(),count:1+n%3},{stat:pick()}],allies:n%4===0?[{stat:'Rebel fighter',n:'Dex'}]:[],surprise:['','player','enemy'][n%3]}}));
+  const B=t=>[...document.querySelectorAll('button')].find(x=>x.textContent===t);if(B('Campaigns'))B('Campaigns').click();else{B('New campaign').click();B('Back to campaigns').click()}await zz(30);const go=()=>[...document.querySelectorAll('.slot')][0]?.querySelector('button.go');for(let i=0;i<50&&!(go()&&document.querySelector('.slot h3'));i++)await zz(10);go().click();await zz(30);
+  const q=t=>[...document.querySelectorAll('button')].find(x=>x.textContent===t);q('Roll for initiative')?.click();await zz(20);let idle=0,acts=0,st='timeout';const t0=Date.now();
+  while(Date.now()-t0<7000){const s=G.S;if(!s.combat&&!G.busy&&!G.anim&&document.querySelector('#modal').hidden){st=s.status==='dead'?'dead':s.pc.hp<=1?'beaten':'won';break}
+   const m=document.querySelector('#modal');if(!m.hidden){m.querySelector('button.go')?.click();await zz(4);continue}const d=document.querySelector('#dice');if(!d.hidden){(d.querySelector('button')||d).click();await zz(3);continue}
+   if(G.anim||G.busy){await zz(4);if(++idle>1500){st='STUCK';break}continue}idle=0;const A=[...document.querySelectorAll('button.a:not(:disabled)')];const {aim}=await import('/js/fight.js').then(()=>({aim:document.querySelector('.check p')?.textContent.includes('Pick a square')}));
+   if(aim){const V=await import('/js/mapview.js');const f=K.alive(s,'enemy')[0];V.api.onCell(f.i);await zz(4);if([...document.querySelectorAll('.check p')].some(x=>x.textContent.includes('Pick'))) q('Cancel')?.click();acts++;continue}
+   if(Math.random()<.2){const V=await import('/js/mapview.js'),r=V.reachNow();if(r){const k=Object.keys(r.d);V.api.onCell(+k[Math.floor(Math.random()*k.length)]);await zz(4);acts++;continue}}
+   if(A.length&&Math.random()<.85)A[Math.floor(Math.random()*A.length)].click();else q('End turn')?.click();acts++;await zz(3)}
+  if(st==='timeout'){out.push('TIMEOUT '+cl.n+' '+JSON.stringify({a:G.anim,b:G.busy,hp:G.S.pc.hp,r:G.S.combat?.round,acts,e:G.S.scene.tk.filter(t=>!t.out).map(t=>t.n+t.hp)}));G.anim=false;G.busy=false}else out.push(`${cl.n} L${lvl} ${st}`);
+  const w=G.S;if(!w.pc||Number.isNaN(w.pc.hp)||Number.isNaN(w.credits)||w.inv.some(i=>i.qty<=0))out.push('BADSTATE '+cl.n)}
+ return out},process.argv[2]||'first');
+const t={};res.forEach(r=>{const k=/TIMEOUT|STUCK|BAD/.test(r)?r:r;t[k]=(t[k]||0)+1});console.log(res.length,'fights',t,'errors',bad);await b.close();srv.close();process.exit(bad?1:0);

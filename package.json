@@ -1,0 +1,1 @@
+{"type":"module","private":true,"name":"renegade","scripts":{"test":"node test/play.mjs /tmp desk && node test/play.mjs /tmp phone"}}
